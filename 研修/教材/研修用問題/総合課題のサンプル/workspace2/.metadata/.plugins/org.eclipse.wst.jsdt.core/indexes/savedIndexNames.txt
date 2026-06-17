@@ -1,0 +1,8 @@
+INDEX VERSION 1.4+C:\pleiades\2023-03\workspace2\.metadata\.plugins\org.eclipse.wst.jsdt.core\indexes
+2942261574.index
+755594878.index
+2316649240.index
+2980847450.index
+980726168.index
+3445508301.index
+1369682727.index

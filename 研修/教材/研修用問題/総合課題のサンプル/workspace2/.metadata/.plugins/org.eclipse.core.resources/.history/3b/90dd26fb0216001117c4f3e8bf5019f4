@@ -1,0 +1,72 @@
+package servlet.mondai19;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import bean.mondai19.ProductBean;
+
+/**
+ * Servlet implementation class UpdateBook
+ */
+@WebServlet("/UpdateProduct")
+public class UpdateProduct extends ServletBase {
+	private static final long serialVersionUID = 1L;
+
+	/**
+	 * @see HttpServlet#HttpServlet()
+	 */
+	public UpdateProduct() {
+		super();
+		// TODO Auto-generated constructor stub
+	}
+
+	/**
+	 * @see HttpServlet#doPost(HttpServletRequest request, HttpServletResponse response)
+	 */
+	protected void doPostPerform(HttpServletRequest request, HttpServletResponse response)
+			throws ServletException, IOException {
+
+		// オブジェクト指定して表示
+		String cd = request.getParameter("cd");
+		String name = request.getParameter("name");
+		String price = request.getParameter("price");
+		ArrayList<String> errMessage = new ArrayList<String>();
+		if (cd.isEmpty()) {
+			errMessage.add("商品コードを入力してください");
+		}
+		if (name.isEmpty()) {
+			errMessage.add("商品名を入力してください");
+		}
+		if (price.isEmpty()) {
+			errMessage.add("価格を入力してください");
+		}
+
+		if (cd.isEmpty() || name.isEmpty() || price.isEmpty()) {
+			PrintWriter out = response.getWriter();
+			out.println("<html>");
+			out.println("<head>");
+			out.println("<title>確認画面</title>");
+			for (String errw : errMessage) {
+				out.println(errw);
+			}
+			out.println("</body>");
+			out.println("</html>");
+		} else {
+
+			ProductBean pb = new ProductBean(cd, name, price);
+			pd.updData(pb);
+			response.sendRedirect("/testWeb/ReadUsers");
+		}
+	}
+
+	protected void doGetPerform(HttpServletRequest req, HttpServletResponse res)
+			throws ServletException, IOException {
+	}
+}

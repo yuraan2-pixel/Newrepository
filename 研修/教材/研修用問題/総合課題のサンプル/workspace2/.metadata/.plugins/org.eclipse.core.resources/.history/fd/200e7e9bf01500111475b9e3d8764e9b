@@ -1,0 +1,63 @@
+package servlet.mondai19;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import bean.mondai19.ProductBean;
+
+/**
+ * Servlet implementation class CreateBook
+ */
+@WebServlet("/CreateProduct")
+public class CreateProduct extends ServletBase {
+
+	public CreateProduct() {
+		super();
+	}
+
+	protected void doGetPerform(HttpServletRequest req, HttpServletResponse res)
+			throws ServletException, IOException {
+	}
+
+	protected void doPostPerform(HttpServletRequest req, HttpServletResponse res)
+			throws ServletException, IOException {
+
+		// オブジェクト指定して表示
+		String cd = req.getParameter("cd");
+		String name = req.getParameter("name");
+		String price = req.getParameter("price");
+		ArrayList<String> errMessage = new ArrayList<String>();
+		if (cd.isEmpty()) {
+			errMessage.add("商品コードを入力をしてください");
+		}
+		if (name.isEmpty()) {
+			errMessage.add("商品名を入力してください");
+		}
+		if (price.isEmpty()) {
+			errMessage.add("価格を入力してください");
+		}
+
+		if (cd.isEmpty() || name.isEmpty() || price.isEmpty()) {
+			PrintWriter out = res.getWriter();
+			out.println("<html>");
+			out.println("<head>");
+			out.println("<title>確認画面</title>");
+			for (String errw : errMessage) {
+				out.println(errw);
+			}
+			out.println("</body>");
+			out.println("</html>");
+		} else {
+			ProductBean pb = new ProductBean(cd, name, price);
+			pd.insData(pb);
+			res.sendRedirect("/testWeb/ReadProduct");
+		}
+	}
+
+}

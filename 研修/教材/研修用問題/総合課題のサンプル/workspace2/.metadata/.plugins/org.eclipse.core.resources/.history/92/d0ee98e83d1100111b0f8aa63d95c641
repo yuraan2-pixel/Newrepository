@@ -1,0 +1,373 @@
+package chief.servlet;
+
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import javax.servlet.RequestDispatcher;
+import javax.servlet.ServletException;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+import chief.bean.KousuBean;
+import chief.etc.CmnConst;
+import chief.etc.CmnMessage;
+import chief.etc.CmnSQL;
+import chief.function.CmnFunction;
+
+/**
+ * 工数一覧表示クラス
+ * @author 由良
+ * @since 2025/12/1
+ * @version 2025/12/1 作成
+ */
+public class test {
+
+	/**
+	 * Get処理　工数一覧表示
+	 * @param req リクエスト
+	 * @param res レスポンス
+	 * @param con DBコネクション
+	 * @throws ServletException
+	 * @throws IOException
+	 */
+	protected void get(HttpServletRequest req, HttpServletResponse res)
+			throws ServletException, IOException {
+
+		try {
+			// 検索月
+			LocalDate hizuke;
+
+			//処理内容(パラメータありorなしで分岐)
+			if (req.getParameter("hizuke") == null) {
+				// 検索月が指定されていない場合は現在
+				hizuke = LocalDate.now();
+				// 7日以前の場合は前月を表示
+				if (hizuke.getDayOfMonth() <= 7) {
+					hizuke.minusMonths(1);
+				}
+				// １日に設定する
+				hizuke = hizuke.withDayOfMonth(1);
+			} else {
+				// パラメータの月の1日
+				hizuke = CmnFunction.stringToLocalDate(req.getParameter("hizuke") + "-01");
+			}
+
+			/*②コピー（前月から翌月へコピー）--------------------------------------------------------------------*/
+			//パラメータにcopyがある場合
+			if (req.getParameter("copy") != null) {
+				// コピー元年月取得
+				LocalDate kousuLMonth = CmnFunction.stringToLocalDate(req.getParameter("copy") + "-01");
+				// 工数データコピー
+				copyKousu(con, kousuLMonth, hizuke);
+			}
+
+			//並べ替えのパラメータ
+			final String orderby = req.getParameter("orderby");
+
+			// SQL
+			String sql = CmnSQL.SQL_SELECT_KOUSULIST;
+
+			//客先順
+			if (orderby != null && orderby.equals("kyaku_namae")) {
+				sql = sql + "k.kyaku , s.namae";
+				req.setAttribute("isChckdKynm", "checked");
+
+				//客先案件順
+			} else if (orderby != null && orderby.equals("kyaku_anken")) {
+				sql = sql + "k.kyaku, k.anken, s.namae";
+				req.setAttribute("isChckdKyan", "checked");
+				//パラメータなし
+			} else {
+				sql = sql + "s.bango";
+				req.setAttribute("isChckdBg", "checked");
+			}
+			// 工数データ取得
+			List<KousuBean> kousu = getKousuData(con, sql, hizuke);
+
+			// 年休等データ取得
+			Map<String, String> nenkyu = getNenkyuData(con, hizuke);
+
+			// データ編集
+			//----------------------------------------------------------------------------------
+			for (KousuBean kb : kousu) {
+				// 行番号・社員番号（そのまま）
+
+				// 名前　リンクを設定
+				kb.setNamae(getNamaeLink(kb, hizuke));
+
+				// 所属（KousuBeanのgetterで社員番号を使用して取得するのでセットはいらない）
+
+				// 客先・案件・客先稼働・社外経費（そのまま）
+
+				// 年休等（Mapから取得）
+				kb.setNenkyu(nenkyu.get(kb.getBango()));
+
+				// 帰社・社内・調整・給料時間（そのまま）
+
+				// 180h超・220h超
+
+				// 220h超
+
+				// 深夜・法休・休日深夜・社内経費・確認者（そのまま）
+			}
+			//----------------------------------------------------------------------------------
+
+			//合計変数 追加コード
+			KousuBean goukei = getGoukei(kousu);
+
+			// 属性設定
+			req.setAttribute("hizuke", CmnFunction.localDateToString(hizuke, "yyyy-MM"));
+			req.setAttribute("hizuke_hyouji", CmnFunction.localDateToString(hizuke, "yyyy年M月"));
+			req.setAttribute("hizuke_zen", CmnFunction.localDateToString(hizuke.minusMonths(1), "yyyy年M月"));
+			req.setAttribute("zengetu_hizuke", CmnFunction.localDateToString(hizuke.minusMonths(1), "yyyy-MM"));
+			req.setAttribute("goukei", goukei);
+			req.setAttribute("kousu", kousu);
+
+			// コピーの場合のコミット
+			con.commit();
+		} catch (SQLException e) {
+			// SQLの処理でエラーが発生しました。
+			throw new ServletException(CmnMessage.MSG_ERROR_SQL_EXCEPTION, e);
+		}
+
+		RequestDispatcher rd = req.getRequestDispatcher("kousuKekka.jsp");
+		rd.forward(req, res);
+
+		//jspで表示させてた登録件数のセッション属性を取得後削除
+		HttpSession session = req.getSession();
+		session.removeAttribute("kekka");
+	}
+
+	/**
+	 * 工数データを取得する
+	 * @param con DBコネクション
+	 * @param sql SQL
+	 * @param hizuke 検索月
+	 * @return List(KousuBean) 工数データ
+	 * @throws SQLException SQL例外
+	 */
+	private List<KousuBean> getKousuData(Connection con, String sql, LocalDate hizuke)
+			throws SQLException {
+		List<KousuBean> kousu = new ArrayList<>();
+		try (PreparedStatement ps = con.prepareStatement(sql);) {
+			// 検索月
+			ps.setString(1, CmnFunction.localDateToString(hizuke, "yyyyMM"));
+			ResultSet rs = ps.executeQuery();
+
+			int row = 0; //行番号の初期値(表示は1から）
+
+			while (rs.next()) {
+				KousuBean kb = new KousuBean();
+				// 行番号
+				kb.setRow(Integer.toString(row + 1));
+				// 社員番号
+				kb.setBango(rs.getString("bango"));
+				// 氏名
+				kb.setNamae(rs.getString("namae"));
+				// 客先
+				kb.setKyaku(rs.getString("kyaku"));
+				// 案件
+				kb.setAnken(rs.getString("anken"));
+				// 客先稼働
+				kb.setKyakusakikado(rs.getString("kadojikan"));
+				// 社外経費
+				kb.setShagaikeihi(rs.getString("ukeihi"));
+				// 年休等
+				kb.setNenkyu(null);
+				// 帰社
+				kb.setKisha(rs.getString("kisha"));
+				// 社内
+				kb.setShanai(rs.getString("shanai"));
+				// 調整
+				kb.setChousei(rs.getString("chousei"));
+				// 給料時間
+				kb.setKyuryoujikan(rs.getString("kyuryou"));
+				// 180h超
+				kb.setOvr180(rs.getString("OVR180"));
+				// 220h超
+				kb.setOvr220(rs.getString("OVR220"));
+				// 深夜
+				kb.setShinya(rs.getString("shinya"));
+				// 法休
+				kb.setHoukyu(rs.getString("houkyu"));
+				// 休日深夜
+				kb.setKyujitushinya(rs.getString("kyujitsushinya"));
+				// 社内経費
+				kb.setShanaikeihi(rs.getString("skeihi"));
+				// 確認者
+				kb.setKakuninsha(rs.getString("kakuninsya"));
+				// 1行追加
+				kousu.add(kb);
+				row++;
+			}
+		}
+
+		return kousu;
+	}
+
+	/**
+	 * 工数データをコピーする
+	 * @param con DBコネクション
+	 * @param moto コピー元年月
+	 * @param saki コピー先年月
+	 * @throws ServletException コピー年月エラー
+	 * @throws SQLException SQL例外
+	 */
+	private void copyKousu(Connection con, LocalDate moto, LocalDate saki) throws ServletException, SQLException {
+
+		// コピー元が未来ならエラー（ありえない）
+		if (saki.isBefore(moto)) {
+			// エラー処理　一意制約違反など
+			throw new ServletException(CmnMessage.MSG_ERROR_KOUSUCOPY);
+		} else {
+			try (PreparedStatement ps_copy = con.prepareStatement(CmnSQL.SQL_COPY_KOUSULIST);) {
+
+				// 挿入したい月
+				ps_copy.setString(1, CmnFunction.localDateToString(saki, "yyyyMM"));
+				// 確認者
+				ps_copy.setString(2, CmnConst.KAKUNINSHA_OF_COPY);
+				// コピーしたい月
+				ps_copy.setString(3, CmnFunction.localDateToString(moto, "yyyyMM"));
+
+				ps_copy.executeUpdate();
+			}
+		}
+	}
+
+	/**
+	 * 年休データをMapで取得する
+	 * @param con DBコネクション
+	 * @param hizuke 検索月1日
+	 * @throws SQLException SQL例外
+	 */
+	private Map<String, String> getNenkyuData(Connection con, LocalDate hizuke) throws SQLException {
+		// 年休データ（<社員番号,時間>）
+		Map<String, String> nenkyu = new HashMap<>();
+		try (PreparedStatement ps_kousujikan = con.prepareStatement(CmnSQL.SQL_SUMJIKAN_KOUSULIST);) {
+			//日付をセット
+			ps_kousujikan.setString(1, CmnFunction.localDateToString(hizuke, "yyyyMMdd"));
+			// 検索月月末
+			ps_kousujikan.setString(2,
+					CmnFunction.localDateToString(hizuke.withDayOfMonth(CmnFunction.getMatubi(hizuke)), "yyyyMMdd"));
+			//工数時間区分の判定月
+			ps_kousujikan.setString(3, CmnFunction.localDateToString(hizuke, "yyyyMM") + "99");
+
+			ResultSet rs = ps_kousujikan.executeQuery(); //クエリ実行
+
+			//取り出し処理
+			while (rs.next()) {
+				// Mapに移す
+				nenkyu.put(rs.getString("bango"), rs.getString("sumjikan"));
+			}
+		}
+		return nenkyu;
+	}
+
+	/**
+	 * 名前のリンクを生成する
+	 * @param kb KousuBean1行
+	 * @param hizuke 年月
+	 * @return String 名前のリンク
+	 */
+	private String getNamaeLink(KousuBean kb, LocalDate hizuke) {
+
+		String url = "./toroku?bango=" + kb.getBango() + "&hizuke="
+				+ CmnFunction.localDateToString(hizuke, "yyyyMM");
+		return "<a href=\"" + url + "\" >" + kb.getNamae() + "</a>";
+	}
+
+	/**
+	 * 各項目の合計値を取得
+	 * @param kousu 工数データ
+	 * @return KousuBean 合計値
+	 */
+	private KousuBean getGoukei(List<KousuBean> kousu) {
+
+		//各項目の合計を保持する変数
+		KousuBean goukei = new KousuBean();
+
+		// 客先稼働
+		goukei.setKyakusakikado(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getKyakusakikado()) ? 0f : Double.parseDouble(n.getKyakusakikado()))
+				.sum()));
+		// 社外経費
+		goukei.setShagaikeihi(String.valueOf(kousu.stream()
+				.mapToInt(
+						n -> "".equals(n.getShagaikeihi()) ? 0 : Integer.parseInt(n.getShagaikeihi().replace(",", "")))
+				.sum()));
+		// 年休等
+		goukei.setNenkyu(String.valueOf(kousu.stream()
+				.mapToDouble(
+						n -> "".equals(n.getNenkyu()) ? 0 : Double.parseDouble(n.getNenkyu().replace(",", "")))
+				.sum()));
+		// 帰社
+		goukei.setKisha(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getKisha()) ? 0f : Double.parseDouble(n.getKisha()))
+				.sum()));
+		// 社内
+		goukei.setShanai(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getShanai()) ? 0f : Double.parseDouble(n.getShanai()))
+				.sum()));
+		// 調整
+		goukei.setChousei(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getChousei()) ? 0f : Double.parseDouble(n.getChousei()))
+				.sum()));
+		// 給料時間
+		goukei.setKyuryoujikan(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getKyuryoujikan()) ? 0f : Double.parseDouble(n.getKyuryoujikan()))
+				.sum()));
+		// 給料時間
+		goukei.setKyuryoujikan(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getKyuryoujikan()) ? 0f : Double.parseDouble(n.getKyuryoujikan()))
+				.sum()));
+		// 180h超
+		goukei.setOvr180(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getOvr180()) ? 0f : Double.parseDouble(n.getOvr180()))
+				.sum()));
+		// 220h超
+		goukei.setOvr220(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getOvr220()) ? 0f : Double.parseDouble(n.getOvr220()))
+				.sum()));
+		// 深夜
+		goukei.setShinya(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getShinya()) ? 0f : Double.parseDouble(n.getShinya()))
+				.sum()));
+		// 法休
+		goukei.setHoukyu(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getHoukyu()) ? 0f : Double.parseDouble(n.getHoukyu()))
+				.sum()));
+		// 法休深夜
+		goukei.setKyujitushinya(String.valueOf(kousu.stream()
+				.mapToDouble(n -> "".equals(n.getKyujitushinya()) ? 0f : Double.parseDouble(n.getKyujitushinya()))
+				.sum()));
+		// 社内経費
+		goukei.setShanaikeihi(String.valueOf(kousu.stream()
+				.mapToInt(
+						n -> "".equals(n.getShanaikeihi()) ? 0 : Integer.parseInt(n.getShanaikeihi().replace(",", "")))
+				.sum()));
+
+		return goukei;
+	}
+
+	/**
+	 * Post処理なし
+	 * @param req リクエスト
+	 * @param res レスポンス
+	 * @param con DBコネクション
+	 * @throws ServletException
+	 * @throws IOException
+	 */
+	protected void doPostPerform(HttpServletRequest req, HttpServletResponse res, Connection con)
+			throws ServletException, IOException {
+		// なし
+	}
+}

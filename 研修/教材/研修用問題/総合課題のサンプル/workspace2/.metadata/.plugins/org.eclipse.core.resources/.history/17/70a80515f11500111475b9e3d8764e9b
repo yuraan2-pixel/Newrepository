@@ -1,0 +1,32 @@
+package servlet.mondai19;
+
+import java.io.IOException;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import dao.mondai18.BookDAO;
+
+@WebServlet("/DeleteProduct")
+public class DeleteProduct extends ServletBase {
+	private static final long serialVersionUID = 1L;
+
+	public DeleteProduct() {
+		super();
+	}
+
+	protected void doGetPerform(HttpServletRequest request, HttpServletResponse response)
+			throws ServletException, IOException {
+		pd.delData(request.getParameter("cd"));
+
+		response.sendRedirect("/testWeb/ReadProduct");
+	}
+
+	protected void doPostPerform(HttpServletRequest req, HttpServletResponse res)
+			throws ServletException, IOException {
+	}
+
+}

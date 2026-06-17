@@ -1,0 +1,81 @@
+/**
+ * 
+ */
+package function.mondai19;
+
+import java.util.ArrayList;
+
+import bean.mondai19.ProductBean;
+
+/**
+ * @author issadmin
+ *
+ */
+public class Mondai19func {
+
+	/**
+	 * 商品コード入力チェック
+	 * @param cd 商品コード
+	 * @param pbs 商品情報
+	 * @return String エラーメッセージ
+	 */
+	public static String chkCd(String cd, ArrayList<ProductBean> pbs) {
+
+		String msg = null;
+		// 数値3桁か
+		if (cd.matches("^\\d{3}$")) {
+			// 入力OK
+			if (pbs.stream().anyMatch(p -> p.getCd().equals(cd))) {
+				msg = "その商品コードは既に登録されています。";
+			}
+		} else {
+			msg = "商品コードは3桁の数字で入力してください。";
+		}
+
+		return msg;
+	}
+
+	/**
+	 * 商品名入力チェック
+	 * @param name 商品名
+	 * @return String エラーメッセージ
+	 */
+	public static String inputName(String name) {
+
+		String msg = null;
+		// 全角10文字以内か
+		if (!name.matches("^[^\\x01-\\x7E]{1,10}$")) {
+			msg = "商品名は全角10文字以内で入力してください。";
+		}
+
+		return msg;
+	}
+
+	/**
+	 * 単価入力チェック
+	 * @param price 単価
+	 * @return String エラーメッセージ
+	 */
+	public static int inputPrice(String price) {
+		int price = 0;
+		while (true) {
+			System.out.print("単価（1,000,000未満）：");
+			try {
+
+				price = stdin.nextInt();
+				if (price > 0 && price < 1000000) {
+					break;
+				} else {
+					System.out.println("入れ直して下さい。");
+				}
+			} catch (Exception e) {
+				// scnnerクリア
+				stdin.next();
+				System.out.println("入れ直して下さい。");
+			}
+		}
+		stdin.nextLine();
+		return price;
+
+	}
+}

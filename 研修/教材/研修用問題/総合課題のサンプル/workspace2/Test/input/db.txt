@@ -1,0 +1,2 @@
+driver=oracle.jdbc.driver.OracleDriver
+url=jdbc:oracle:thin:system/pass@//localhost:1521/kintai

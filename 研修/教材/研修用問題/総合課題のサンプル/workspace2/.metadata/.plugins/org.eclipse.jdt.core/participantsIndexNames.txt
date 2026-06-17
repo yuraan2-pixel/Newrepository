@@ -1,0 +1,11 @@
+INDEX VERSION 1.132
+C:\pleiades\2023-03\workspace2\.metadata\.plugins\org.eclipse.jst.jsp.core\jspsearch\3333107660.index
+\testWeb\src\main\java
+C:\pleiades\2023-03\workspace2\.metadata\.plugins\org.eclipse.jst.jsp.core\jspsearch\2980847450.index
+\testWeb\src\main\java
+C:\pleiades\2023-03\workspace2\.metadata\.plugins\org.eclipse.jst.jsp.core\jspsearch\2897254251.index
+\TestWeb\src\main\java
+C:\pleiades\2023-03\workspace2\.metadata\.plugins\org.eclipse.jst.jsp.core\jspsearch\4094882056.index
+\testWeb\src\main\java
+C:\pleiades\2023-03\workspace2\.metadata\.plugins\org.eclipse.jst.jsp.core\jspsearch\2872871690.index
+\testWeb\src\main\java
